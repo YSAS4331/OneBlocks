@@ -189,7 +189,7 @@ function scheduleKeyBlockPlacement(blockId: string, player?: Player): void {
 
     if (setKeyBlock(blockId)) {
       console.info(`[OneBlock] Placed ${blockId} at ${POSITIONS.KEY_BLOCK.x}, ${POSITIONS.KEY_BLOCK.y}, ${POSITIONS.KEY_BLOCK.z} (attempt ${attempts}).`);
-      if (blockId === "minecraft:chest") scheduleOneBlockChestLoot();
+      if (blockId === "minecraft:chest") scheduleOneBlockChestLoot(phaseIndex);
       return;
     }
 
