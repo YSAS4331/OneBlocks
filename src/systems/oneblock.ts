@@ -6,38 +6,50 @@ import {
 } from "@minecraft/server";
 import { POSITIONS } from "../config/positions.js";
 
+type WeightedBlockGroups = Record<string, Record<string, number>>;
+
 type Phase = {
   name: string;
   blocksRequired: number;
-  blocks: string[];
+  blocks: WeightedBlockGroups;
 };
 
-// Progression is shared by the whole world. The last phase continues indefinitely.
+// Weights are relative values; they do not need to add up to 100.
+// The picker normalizes them dynamically across every category.
 const phases: Phase[] = [
   {
     name: "Overworld",
     blocksRequired: 100,
-    blocks: [
-      "minecraft:oak_log",
-      "minecraft:birch_log",
-      "minecraft:dirt",
-      "minecraft:hay_block",
-      "minecraft:chest",
-      "minecraft:grass_block"
-    ]
+    blocks: {
+      logs: {
+        "minecraft:oak_log": 1,
+        "minecraft:birch_log": 1
+      },
+      terrain: {
+        "minecraft:dirt": 1,
+        "minecraft:grass_block": 1,
+        "minecraft:hay_block": 1
+      },
+      special: {
+        "minecraft:chest": 1
+      }
+    }
   },
   {
     name: "Underground",
     blocksRequired: Number.POSITIVE_INFINITY,
-    blocks: [
-      "minecraft:stone",
-      "minecraft:coal_ore",
-      "minecraft:iron_ore",
-      "minecraft:deepslate"
-    ]
+    blocks: {
+      stone: {
+        "minecraft:stone": 1,
+        "minecraft:deepslate": 1
+      },
+      ores: {
+        "minecraft:coal_ore": 1,
+        "minecraft:iron_ore": 1
+      }
+    }
   }
 ];
-
 const STORAGE_KEYS = {
   progress: "oneblock:progress",
   phase: "oneblock:phase",
@@ -74,8 +86,22 @@ function getPhaseIndex(blocksBroken: number): number {
 }
 
 function chooseNextBlock(index: number): string {
-  const pool = phases[index].blocks;
-  return pool[Math.floor(Math.random() * pool.length)];
+  const entries = Object.values(phases[index].blocks)
+    .flatMap((group) => Object.entries(group))
+    .filter(([, weight]) => Number.isFinite(weight) && weight > 0);
+
+  const totalWeight = entries.reduce((total, [, weight]) => total + weight, 0);
+  if (totalWeight <= 0) {
+    throw new Error(`Phase "${phases[index].name}" has no blocks with a positive weight.`);
+  }
+
+  let roll = Math.random() * totalWeight;
+  for (const [blockId, weight] of entries) {
+    roll -= weight;
+    if (roll < 0) return blockId;
+  }
+
+  return entries[entries.length - 1][0];
 }
 
 function setKeyBlock(blockId: string): boolean {
