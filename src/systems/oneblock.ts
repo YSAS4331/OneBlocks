@@ -6,9 +6,14 @@ import {
 } from "@minecraft/server";
 import { POSITIONS } from "../config/positions.js";
 
+type BlockSelectionConfig = {
+  weight?: number;
+  chance?: number;
+};
+
 type WeightedBlockGroup = {
   weight?: number;
-  blocks: Record<string, number>;
+  blocks: Record<string, number | BlockSelectionConfig>;
 };
 
 type WeightedBlockGroups = Record<string, WeightedBlockGroup>;
@@ -19,32 +24,29 @@ type Phase = {
   blocks: WeightedBlockGroups;
 };
 
-// Effective block weight = category weight * individual block weight.
-// Both weights default to 1 and are normalized dynamically during selection.
+// Effective weight = category weight * block weight * (chance / 100).
+// The final probability is normalized against the sum of all effective weights.
 const phases: Phase[] = [
   {
     name: "Overworld",
     blocksRequired: 100,
     blocks: {
       logs: {
-        weight: 2,
         blocks: {
-          "minecraft:oak_log": 1,
-          "minecraft:birch_log": 1
+          "minecraft:oak_log": { weight: 20 },
+          "minecraft:birch_log": { weight: 20 }
         }
       },
       terrain: {
-        weight: 1,
         blocks: {
-          "minecraft:dirt": 1,
+          "minecraft:dirt": { chance: 50 },
           "minecraft:grass_block": 1,
-          "minecraft:hay_block": 1
+          "minecraft:hay_block": { weight: 10 }
         }
       },
       special: {
-        weight: 0.5,
         blocks: {
-          "minecraft:chest": 1
+          "minecraft:chest": { weight: 5 }
         }
       }
     }
@@ -109,8 +111,15 @@ function chooseNextBlock(index: number): string {
       const categoryWeight = group.weight ?? 1;
       if (!Number.isFinite(categoryWeight) || categoryWeight <= 0) return [];
 
-      return Object.entries(group.blocks)
-        .map(([blockId, blockWeight]) => [blockId, categoryWeight * blockWeight] as const);
+      return Object.entries(group.blocks).map(([blockId, config]) => {
+        const blockConfig = typeof config === "number"
+          ? { weight: config, chance: 100 }
+          : config;
+        const blockWeight = blockConfig.weight ?? 1;
+        const chance = blockConfig.chance ?? 100;
+        const effectiveWeight = categoryWeight * blockWeight * (chance / 100);
+        return [blockId, effectiveWeight] as const;
+      });
     })
     .filter(([, weight]) => Number.isFinite(weight) && weight > 0);
 
