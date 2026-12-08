@@ -30,18 +30,23 @@ function createPlannedStacks(): ItemStack[] {
 
     const sample = new ItemStack(entry.item, 1);
     const maxStack = sample.maxAmount;
+    const minimumStacks = Math.ceil(remaining / maxStack);
+    const maximumStacks = Math.min(4, remaining);
+    const stackCount = minimumStacks === 1 && remaining === 1
+      ? 1
+      : randomInt(Math.max(2, minimumStacks), Math.max(Math.max(2, minimumStacks), maximumStacks));
 
-    // Split the same item into multiple stacks whenever its amount allows it.
-    while (remaining > 0) {
-      let amount: number;
-      if (remaining > 1) {
-        const upper = Math.min(maxStack, remaining - 1);
-        amount = randomInt(1, upper);
-      } else {
-        amount = 1;
-      }
+    // Decide stack amounts first, keeping the same item spread across slots.
+    let stacksLeft = stackCount;
+    while (stacksLeft > 0) {
+      const minimumForThisStack = Math.max(1, remaining - maxStack * (stacksLeft - 1));
+      const maximumForThisStack = Math.min(maxStack, remaining - (stacksLeft - 1));
+      const amount = stacksLeft === 1
+        ? remaining
+        : randomInt(minimumForThisStack, maximumForThisStack);
       stacks.push(new ItemStack(entry.item, amount));
       remaining -= amount;
+      stacksLeft--;
     }
   }
 
