@@ -16,40 +16,48 @@ function shuffle<T>(items: T[]): T[] {
   return items;
 }
 
-function createPlannedStacks(phaseIndex: number): ItemStack[] {
+function createEntryStacks(item: string, minCount: number, maxCount: number): ItemStack[] {
+  let remaining = randomInt(Math.max(1, Math.floor(minCount)), Math.max(1, Math.floor(maxCount)));
+  const sample = new ItemStack(item, 1);
+  const maxStack = sample.maxAmount;
+  const minimumStacks = Math.ceil(remaining / maxStack);
+  const maximumStacks = Math.min(4, remaining);
+  const stackCount = remaining === 1
+    ? 1
+    : randomInt(Math.max(2, minimumStacks), Math.max(Math.max(2, minimumStacks), maximumStacks));
+
   const stacks: ItemStack[] = [];
+  let stacksLeft = stackCount;
+  while (stacksLeft > 0) {
+    const minimumForThisStack = Math.max(1, remaining - maxStack * (stacksLeft - 1));
+    const maximumForThisStack = Math.min(maxStack, remaining - (stacksLeft - 1));
+    const amount = stacksLeft === 1
+      ? remaining
+      : randomInt(minimumForThisStack, maximumForThisStack);
+    stacks.push(new ItemStack(item, amount));
+    remaining -= amount;
+    stacksLeft--;
+  }
+  return stacks;
+}
 
-  // Decide every item's presence and total amount before assigning any slots.
-  for (const entry of PHASE_CHEST_LOOT[phaseIndex] ?? []) {
+function createPlannedStacks(phaseIndex: number): ItemStack[] {
+  const entries = PHASE_CHEST_LOOT[phaseIndex] ?? [];
+  const selected = entries.filter(entry => {
     const chance = CHEST_RARITY_CHANCES[entry.rarity];
-    if (!Number.isFinite(chance) || chance <= 0 || Math.random() * 100 >= chance) continue;
+    return Number.isFinite(chance) && chance > 0 && Math.random() * 100 < chance;
+  });
 
-    const min = Math.max(1, Math.floor(entry.minCount));
-    const max = Math.max(min, Math.floor(entry.maxCount));
-    let remaining = randomInt(min, max);
-
-    const sample = new ItemStack(entry.item, 1);
-    const maxStack = sample.maxAmount;
-    const minimumStacks = Math.ceil(remaining / maxStack);
-    const maximumStacks = Math.min(4, remaining);
-    const stackCount = minimumStacks === 1 && remaining === 1
-      ? 1
-      : randomInt(Math.max(2, minimumStacks), Math.max(Math.max(2, minimumStacks), maximumStacks));
-
-    // Decide stack amounts first, keeping the same item spread across slots.
-    let stacksLeft = stackCount;
-    while (stacksLeft > 0) {
-      const minimumForThisStack = Math.max(1, remaining - maxStack * (stacksLeft - 1));
-      const maximumForThisStack = Math.min(maxStack, remaining - (stacksLeft - 1));
-      const amount = stacksLeft === 1
-        ? remaining
-        : randomInt(minimumForThisStack, maximumForThisStack);
-      stacks.push(new ItemStack(entry.item, amount));
-      remaining -= amount;
-      stacksLeft--;
-    }
+  // Always include at least one common item in every generated chest.
+  const commonEntries = entries.filter(entry => entry.rarity === "common");
+  if (commonEntries.length > 0 && !selected.some(entry => entry.rarity === "common")) {
+    selected.push(commonEntries[randomInt(0, commonEntries.length - 1)]);
   }
 
+  // Decide every selected item's total amount before assigning inventory slots.
+  const stacks = selected.flatMap(entry =>
+    createEntryStacks(entry.item, entry.minCount, entry.maxCount)
+  );
   return shuffle(stacks);
 }
 
@@ -65,7 +73,7 @@ function tryPopulate(phaseIndex: number, attempt: number): void {
     const inventory = block.getComponent("minecraft:inventory");
     const container = inventory?.container;
     if (!container) {
-      if (attempt < MAX_ATTEMPTS) system.runTimeout(() => tryPopulate(attempt + 1), 1);
+      if (attempt < MAX_ATTEMPTS) system.runTimeout(() => tryPopulate(phaseIndex, attempt + 1), 1);
       else console.warn("[OneBlock] Chest inventory was not available.");
       return;
     }
@@ -87,6 +95,6 @@ function tryPopulate(phaseIndex: number, attempt: number): void {
   }
 }
 
-export function scheduleOneBlockChestLoot(): void {
-  system.runTimeout(() => tryPopulate(1), 1);
+export function scheduleOneBlockChestLoot(phaseIndex: number): void {
+  system.runTimeout(() => tryPopulate(phaseIndex, 1), 1);
 }
