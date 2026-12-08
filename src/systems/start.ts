@@ -8,31 +8,21 @@ import {
 import { POSITIONS } from "../config/positions.js";
 
 const STARTED_TAG = "oneblock:started";
-const START_DURATION_TICKS = 120;
 const TELEPORT_TICK = 10;
 
-type SavedPermissions = {
-  movement: boolean;
-  camera: boolean;
-};
-
 const activePlayers = new Set<string>();
-const savedPermissions = new Map<string, SavedPermissions>();
+const savedMovementPermissions = new Map<string, boolean>();
 
-function restoreControls(player: Player): void {
-  const previous = savedPermissions.get(player.id);
-  if (!previous || !player.isValid) return;
+function restoreMovement(player: Player): void {
+  const previous = savedMovementPermissions.get(player.id);
+  if (previous === undefined || !player.isValid) return;
 
   player.inputPermissions.setPermissionCategory(
     InputPermissionCategory.Movement,
-    previous.movement
-  );
-  player.inputPermissions.setPermissionCategory(
-    InputPermissionCategory.Camera,
-    previous.camera
+    previous
   );
 
-  savedPermissions.delete(player.id);
+  savedMovementPermissions.delete(player.id);
   activePlayers.delete(player.id);
 }
 
@@ -45,24 +35,18 @@ function beginPlayerStart(player: Player): void {
   player.addTag(STARTED_TAG);
   player.setGameMode(GameMode.Survival);
 
-  savedPermissions.set(player.id, {
-    movement: player.inputPermissions.isPermissionCategoryEnabled(
+  savedMovementPermissions.set(
+    player.id,
+    player.inputPermissions.isPermissionCategoryEnabled(
       InputPermissionCategory.Movement
-    ),
-    camera: player.inputPermissions.isPermissionCategoryEnabled(
-      InputPermissionCategory.Camera
     )
-  });
+  );
+  player.inputPermissions.setPermissionCategory(
+    InputPermissionCategory.Movement,
+    false
+  );
 
-  player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, false);
-  player.inputPermissions.setPermissionCategory(InputPermissionCategory.Camera, false);
-
-  // Six-second transition: fade to black, move while hidden, then fade back in.
-  player.camera.fade({
-    fadeColor: { red: 0, green: 0, blue: 0 },
-    fadeTime: { fadeInTime: 0.5, holdTime: 5, fadeOutTime: 0.5 }
-  });
-
+  // Camera presentation will be implemented separately.
   system.runTimeout(() => {
     if (!player.isValid) return;
 
@@ -71,11 +55,8 @@ function beginPlayerStart(player: Player): void {
       amplifier: 0,
       showParticles: false
     });
+    restoreMovement(player);
   }, TELEPORT_TICK);
-
-  system.runTimeout(() => {
-    restoreControls(player);
-  }, START_DURATION_TICKS);
 }
 
 export function initializeStartSystem(): void {
@@ -99,6 +80,6 @@ export function initializeStartSystem(): void {
 
   world.afterEvents.playerLeave.subscribe(({ playerId }) => {
     activePlayers.delete(playerId);
-    savedPermissions.delete(playerId);
+    savedMovementPermissions.delete(playerId);
   });
 }
