@@ -1,0 +1,87 @@
+import { ItemStack, system, world } from "@minecraft/server";
+import { POSITIONS } from "../config/positions.js";
+import { CHEST_LOOT, CHEST_RARITY_CHANCES } from "../config/chestLoot.js";
+
+const MAX_ATTEMPTS = 20;
+
+function randomInt(min: number, max: number): number {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function shuffle<T>(items: T[]): T[] {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = randomInt(0, i);
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+function createPlannedStacks(): ItemStack[] {
+  const stacks: ItemStack[] = [];
+
+  // Decide every item's presence and total amount before assigning any slots.
+  for (const entry of CHEST_LOOT) {
+    const chance = CHEST_RARITY_CHANCES[entry.rarity];
+    if (!Number.isFinite(chance) || chance <= 0 || Math.random() * 100 >= chance) continue;
+
+    const min = Math.max(1, Math.floor(entry.minCount));
+    const max = Math.max(min, Math.floor(entry.maxCount));
+    let remaining = randomInt(min, max);
+
+    const sample = new ItemStack(entry.item, 1);
+    const maxStack = sample.maxAmount;
+
+    // Split the same item into multiple stacks whenever its amount allows it.
+    while (remaining > 0) {
+      let amount: number;
+      if (remaining > 1) {
+        const upper = Math.min(maxStack, remaining - 1);
+        amount = randomInt(1, upper);
+      } else {
+        amount = 1;
+      }
+      stacks.push(new ItemStack(entry.item, amount));
+      remaining -= amount;
+    }
+  }
+
+  return shuffle(stacks);
+}
+
+function tryPopulate(attempt: number): void {
+  try {
+    const dimension = world.getDimension("overworld");
+    const block = dimension.getBlock(POSITIONS.KEY_BLOCK);
+    if (!block || block.typeId !== "minecraft:chest") {
+      if (attempt < MAX_ATTEMPTS) system.runTimeout(() => tryPopulate(attempt + 1), 1);
+      return;
+    }
+
+    const inventory = block.getComponent("minecraft:inventory");
+    const container = inventory?.container;
+    if (!container) {
+      if (attempt < MAX_ATTEMPTS) system.runTimeout(() => tryPopulate(attempt + 1), 1);
+      else console.warn("[OneBlock] Chest inventory was not available.");
+      return;
+    }
+
+    const plannedStacks = createPlannedStacks();
+    if (plannedStacks.length > container.size) {
+      console.warn(`[OneBlock] Chest loot has ${plannedStacks.length} stacks for ${container.size} slots; excess stacks were omitted.`);
+    }
+
+    container.clearAll();
+    const slots = shuffle(Array.from({ length: container.size }, (_, index) => index));
+    for (let i = 0; i < Math.min(plannedStacks.length, slots.length); i++) {
+      container.setItem(slots[i], plannedStacks[i]);
+    }
+
+    console.info(`[OneBlock] Generated ${Math.min(plannedStacks.length, slots.length)} loot stacks in the OneBlock chest.`);
+  } catch (error) {
+    console.warn(`[OneBlock] Failed to generate chest loot: ${String(error)}`);
+  }
+}
+
+export function scheduleOneBlockChestLoot(): void {
+  system.runTimeout(() => tryPopulate(1), 1);
+}
