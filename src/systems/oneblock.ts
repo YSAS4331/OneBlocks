@@ -76,12 +76,40 @@ function chooseNextBlock(index: number): string {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-function setKeyBlock(blockId: string): void {
-  const dimension = world.getDimension(DIMENSION_ID);
-  const block = dimension.getBlock(POSITIONS.KEY_BLOCK);
-  if (!block) return;
+function setKeyBlock(blockId: string): boolean {
+  try {
+    const dimension = world.getDimension(DIMENSION_ID);
+    const block = dimension.getBlock(POSITIONS.KEY_BLOCK);
+    if (!block) return false;
 
-  block.setPermutation(BlockPermutation.resolve(blockId));
+    block.setPermutation(BlockPermutation.resolve(blockId));
+    return true;
+  } catch (error) {
+    console.warn(`[OneBlock] Failed to set ${blockId}: ${String(error)}`);
+    return false;
+  }
+}
+
+function scheduleKeyBlockPlacement(blockId: string, player?: Player): void {
+  let attempts = 0;
+  const maxAttempts = 20;
+
+  const place = (): void => {
+    attempts += 1;
+
+    if (setKeyBlock(blockId)) return;
+
+    if (attempts < maxAttempts) {
+      system.runTimeout(place, 1);
+      return;
+    }
+
+    const message = `[OneBlock] Could not place the next block at ${POSITIONS.KEY_BLOCK.x}, ${POSITIONS.KEY_BLOCK.y}, ${POSITIONS.KEY_BLOCK.z} after ${maxAttempts} attempts.`;
+    console.warn(message);
+    player?.sendMessage(message);
+  };
+
+  system.runTimeout(place, 1);
 }
 
 function initializeState(): void {
@@ -100,8 +128,9 @@ function initializeState(): void {
 
   saveWorldState();
 
-  // The persisted block ID is authoritative, including after an interrupted block update.
-  setKeyBlock(currentBlockId);
+  // Wait until the world has ticked before accessing the target block.
+  // The persisted block ID remains authoritative after interrupted updates.
+  scheduleKeyBlockPlacement(currentBlockId);
 }
 
 function recordPlayerBreak(player: Player): void {
@@ -121,9 +150,7 @@ function handleKeyBlockBreak(player: Player): void {
   saveWorldState();
   recordPlayerBreak(player);
 
-  system.run(() => {
-    setKeyBlock(currentBlockId);
-  });
+  scheduleKeyBlockPlacement(currentBlockId, player);
 }
 
 export function initializeOneBlockSystem(): void {
