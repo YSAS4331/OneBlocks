@@ -41,7 +41,7 @@ function findSafeSpawnPosition(player: Player): Vector3 | undefined {
 
     if (!floor || !feet || !head) continue;
 
-    if (floor.isSolid && feet.isAir && head.isAir) {
+    if (!floor.isAir && !floor.isLiquid && feet.isAir && head.isAir) {
       return {
         x: origin.x,
         y: floorY + 1,
