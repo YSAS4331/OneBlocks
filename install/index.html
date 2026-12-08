@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Download OneBlocks, a Minecraft Bedrock world template.">
+  <title>OneBlocks</title>
+  <style>
+    body {
+      max-width: 640px;
+      margin: 64px auto;
+      padding: 0 20px;
+      font: 16px/1.6 system-ui, sans-serif;
+      color: #222;
+    }
+    h1 { margin-bottom: 4px; }
+    a { color: #087b35; }
+    .download {
+      display: inline-block;
+      margin: 16px 0;
+      padding: 9px 16px;
+      border-radius: 4px;
+      background: #087b35;
+      color: white;
+      text-decoration: none;
+    }
+    .download:hover { background: #06652c; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>OneBlocks</h1>
+    <p>Minecraft Bedrock world template</p>
+    <p>Latest version: <strong id="version">Loading...</strong></p>
+    <a class="download" href="https://github.com/YSAS4331/OneBlocks/releases/latest/download/OneBlock.mctemplate">
+      Download OneBlock.mctemplate
+    </a>
+
+    <h2>Install</h2>
+    <ol>
+      <li>Download the <code>.mctemplate</code> file.</li>
+      <li>Open the downloaded file with Minecraft.</li>
+      <li>Wait for Minecraft to import the world template.</li>
+      <li>Find OneBlocks in your world templates and create a world.</li>
+    </ol>
+
+    <p><a href="https://github.com/YSAS4331/OneBlocks">GitHub repository</a></p>
+  </main>
+  <script>
+    fetch("https://api.github.com/repos/YSAS4331/OneBlocks/releases/latest")
+      .then(response => {
+        if (!response.ok) throw new Error("Failed to fetch release");
+        return response.json();
+      })
+      .then(release => {
+        document.getElementById("version").textContent = release.tag_name;
+      })
+      .catch(() => {
+        document.getElementById("version").textContent = "Unavailable";
+      });
+  </script>
+</body>
+</html>
