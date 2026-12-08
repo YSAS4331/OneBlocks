@@ -18,10 +18,12 @@ const phases: Phase[] = [
     name: "Overworld",
     blocksRequired: 100,
     blocks: [
-      "minecraft:grass_block",
+      "minecraft:oak_log",
+      "minecraft:birch_log",
       "minecraft:dirt",
-      "minecraft:stone",
-      "minecraft:oak_log"
+      "minecraft:hay_block",
+      "minecraft:chest",
+      "minecraft:grass_block"
     ]
   },
   {
@@ -171,9 +173,10 @@ function handleKeyBlockBreak(player: Player): void {
 }
 
 export function initializeOneBlockSystem(): void {
-  // Subscribe before any chunk-dependent block access or placement attempt.
-  world.afterEvents.playerBreakBlock.subscribe(({ block, player }) => {
-    const location = block.location;
+  // Cancel vanilla breaking so the key block produces no normal item drops.
+  // Remove it on the next tick, then advance the OneBlock progression.
+  world.beforeEvents.playerBreakBlock.subscribe((event) => {
+    const location = event.block.location;
     if (
       location.x !== POSITIONS.KEY_BLOCK.x ||
       location.y !== POSITIONS.KEY_BLOCK.y ||
@@ -182,8 +185,20 @@ export function initializeOneBlockSystem(): void {
       return;
     }
 
-    console.info("[OneBlock] Key block break detected.");
-    handleKeyBlockBreak(player);
+    event.cancel = true;
+    const player = event.player;
+
+    system.run(() => {
+      try {
+        const block = world.getDimension(DIMENSION_ID).getBlock(location);
+        if (!block) return;
+        block.setType("minecraft:air");
+        console.info("[OneBlock] Key block break handled without vanilla drops.");
+        handleKeyBlockBreak(player);
+      } catch (error) {
+        console.warn(`[OneBlock] Failed to process key block break: ${String(error)}`);
+      }
+    });
   });
 
   console.info("[OneBlock] System subscribed to playerBreakBlock.");
