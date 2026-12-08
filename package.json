@@ -1,0 +1,19 @@
+{
+  "name": "oneblocks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "package": "npm run typecheck && npm run build && node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@minecraft/server": "^2.11.0",
+    "@minecraft/server-ui": "^2.0.0",
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.0",
+    "fflate": "^0.8.2",
+    "typescript": "^5.7.2"
+  }
+}
