@@ -17,7 +17,28 @@ permissions:
   contents: write
 
 jobs:
+  check-template:
+    runs-on: ubuntu-latest
+    outputs:
+      template_present: ${{ steps.check.outputs.present }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.release_tag || github.ref }}
+      - name: Check source template
+        id: check
+        run: |
+          if [ -f template/oneblock-amulet-test.mctemplate ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Add template/oneblock-amulet-test.mctemplate to enable packaging."
+          fi
+
   build:
+    needs: check-template
+    if: needs.check-template.outputs.template_present == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
