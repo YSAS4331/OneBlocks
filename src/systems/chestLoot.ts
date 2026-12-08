@@ -1,6 +1,6 @@
 import { ItemStack, system, world } from "@minecraft/server";
 import { POSITIONS } from "../config/positions.js";
-import { CHEST_LOOT, CHEST_RARITY_CHANCES } from "../config/chestLoot.js";
+import { PHASE_CHEST_LOOT, CHEST_RARITY_CHANCES } from "../config/chestLoot.js";
 
 const MAX_ATTEMPTS = 20;
 
@@ -16,11 +16,11 @@ function shuffle<T>(items: T[]): T[] {
   return items;
 }
 
-function createPlannedStacks(): ItemStack[] {
+function createPlannedStacks(phaseIndex: number): ItemStack[] {
   const stacks: ItemStack[] = [];
 
   // Decide every item's presence and total amount before assigning any slots.
-  for (const entry of CHEST_LOOT) {
+  for (const entry of PHASE_CHEST_LOOT[phaseIndex] ?? []) {
     const chance = CHEST_RARITY_CHANCES[entry.rarity];
     if (!Number.isFinite(chance) || chance <= 0 || Math.random() * 100 >= chance) continue;
 
@@ -53,12 +53,12 @@ function createPlannedStacks(): ItemStack[] {
   return shuffle(stacks);
 }
 
-function tryPopulate(attempt: number): void {
+function tryPopulate(phaseIndex: number, attempt: number): void {
   try {
     const dimension = world.getDimension("overworld");
     const block = dimension.getBlock(POSITIONS.KEY_BLOCK);
     if (!block || block.typeId !== "minecraft:chest") {
-      if (attempt < MAX_ATTEMPTS) system.runTimeout(() => tryPopulate(attempt + 1), 1);
+      if (attempt < MAX_ATTEMPTS) system.runTimeout(() => tryPopulate(phaseIndex, attempt + 1), 1);
       return;
     }
 
@@ -70,7 +70,7 @@ function tryPopulate(attempt: number): void {
       return;
     }
 
-    const plannedStacks = createPlannedStacks();
+    const plannedStacks = createPlannedStacks(phaseIndex);
     if (plannedStacks.length > container.size) {
       console.warn(`[OneBlock] Chest loot has ${plannedStacks.length} stacks for ${container.size} slots; excess stacks were omitted.`);
     }
