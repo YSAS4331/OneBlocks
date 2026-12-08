@@ -106,35 +106,63 @@ function getPhaseIndex(blocksBroken: number): number {
 }
 
 function chooseNextBlock(index: number): string {
-  const entries = Object.values(phases[index].blocks)
-    .flatMap((group) => {
-      const categoryWeight = group.weight ?? 1;
-      if (!Number.isFinite(categoryWeight) || categoryWeight <= 0) return [];
+  const fixedChanceEntries: Array<readonly [string, number]> = [];
+  const weightedEntries: Array<readonly [string, number]> = [];
 
-      return Object.entries(group.blocks).map(([blockId, config]) => {
-        const blockConfig = typeof config === "number"
-          ? { weight: config, chance: 100 }
-          : config;
-        const blockWeight = blockConfig.weight ?? 1;
-        const chance = blockConfig.chance ?? 100;
-        const effectiveWeight = categoryWeight * blockWeight * (chance / 100);
-        return [blockId, effectiveWeight] as const;
-      });
-    })
-    .filter(([, weight]) => Number.isFinite(weight) && weight > 0);
+  for (const group of Object.values(phases[index].blocks)) {
+    const categoryWeight = group.weight ?? 1;
+    if (!Number.isFinite(categoryWeight) || categoryWeight <= 0) continue;
 
-  const totalWeight = entries.reduce((total, [, weight]) => total + weight, 0);
-  if (totalWeight <= 0) {
-    throw new Error(`Phase "${phases[index].name}" has no blocks with a positive effective weight.`);
+    for (const [blockId, config] of Object.entries(group.blocks)) {
+      const blockConfig = typeof config === "number"
+        ? { weight: config }
+        : config;
+
+      if (blockConfig.chance !== undefined) {
+        const chance = blockConfig.chance;
+        if (!Number.isFinite(chance) || chance < 0 || chance > 100) {
+          throw new Error(`Invalid chance for ${blockId}: ${chance}. Expected 0-100.`);
+        }
+        if (chance > 0) fixedChanceEntries.push([blockId, chance]);
+        continue;
+      }
+
+      const blockWeight = blockConfig.weight ?? 1;
+      const effectiveWeight = categoryWeight * blockWeight;
+      if (Number.isFinite(effectiveWeight) && effectiveWeight > 0) {
+        weightedEntries.push([blockId, effectiveWeight]);
+      }
+    }
   }
 
-  let roll = Math.random() * totalWeight;
-  for (const [blockId, weight] of entries) {
+  const fixedChanceTotal = fixedChanceEntries.reduce((total, [, chance]) => total + chance, 0);
+  if (fixedChanceTotal > 100) {
+    throw new Error(`Phase "${phases[index].name}" has fixed chances totaling ${fixedChanceTotal}%, which exceeds 100%.`);
+  }
+
+  const remainingChance = 100 - fixedChanceTotal;
+  const totalWeight = weightedEntries.reduce((total, [, weight]) => total + weight, 0);
+  if (remainingChance > 0 && totalWeight <= 0) {
+    throw new Error(`Phase "${phases[index].name}" has ${remainingChance}% unassigned probability and no weighted blocks.`);
+  }
+
+  let roll = Math.random() * 100;
+  for (const [blockId, chance] of fixedChanceEntries) {
+    if (roll < chance) return blockId;
+    roll -= chance;
+  }
+
+  if (remainingChance <= 0) {
+    return fixedChanceEntries[fixedChanceEntries.length - 1][0];
+  }
+
+  roll = (roll / remainingChance) * totalWeight;
+  for (const [blockId, weight] of weightedEntries) {
     roll -= weight;
     if (roll < 0) return blockId;
   }
 
-  return entries[entries.length - 1][0];
+  return weightedEntries[weightedEntries.length - 1][0];
 }
 
 function setKeyBlock(blockId: string): boolean {
