@@ -23,9 +23,9 @@ export const PHASE_CHEST_LOOT: Record<number, ChestLootEntry[]> = {
   0: [
     { item: "minecraft:apple", minCount: 2, maxCount: 6, rarity: "common" },
     { item: "minecraft:bread", minCount: 2, maxCount: 6, rarity: "common" },
-    { item: "minecraft:cobblestone", minCount: 8, maxCount: 24, rarity: "common" },
+    { item: "minecraft:cobblestone", minCount: 8, maxCount: 24, rarity: "rare" },
     { item: "minecraft:oak_sapling", minCount: 1, maxCount: 3, rarity: "uncommon" },
-    { item: "minecraft:bone_meal", minCount: 4, maxCount: 12, rarity: "common" }
+    { item: "minecraft:bone_meal", minCount: 4, maxCount: 12, rarity: "rare" }
   ],
 
   // Phase 2: underground supplies (keeps the previous loot pool for now).
