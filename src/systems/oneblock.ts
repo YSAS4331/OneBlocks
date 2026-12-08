@@ -6,7 +6,12 @@ import {
 } from "@minecraft/server";
 import { POSITIONS } from "../config/positions.js";
 
-type WeightedBlockGroups = Record<string, Record<string, number>>;
+type WeightedBlockGroup = {
+  weight?: number;
+  blocks: Record<string, number>;
+};
+
+type WeightedBlockGroups = Record<string, WeightedBlockGroup>;
 
 type Phase = {
   name: string;
@@ -14,24 +19,33 @@ type Phase = {
   blocks: WeightedBlockGroups;
 };
 
-// Weights are relative values; they do not need to add up to 100.
-// The picker normalizes them dynamically across every category.
+// Effective block weight = category weight * individual block weight.
+// Both weights default to 1 and are normalized dynamically during selection.
 const phases: Phase[] = [
   {
     name: "Overworld",
     blocksRequired: 100,
     blocks: {
       logs: {
-        "minecraft:oak_log": 1,
-        "minecraft:birch_log": 1
+        weight: 2,
+        blocks: {
+          "minecraft:oak_log": 1,
+          "minecraft:birch_log": 1
+        }
       },
       terrain: {
-        "minecraft:dirt": 1,
-        "minecraft:grass_block": 1,
-        "minecraft:hay_block": 1
+        weight: 1,
+        blocks: {
+          "minecraft:dirt": 1,
+          "minecraft:grass_block": 1,
+          "minecraft:hay_block": 1
+        }
       },
       special: {
-        "minecraft:chest": 1
+        weight: 0.5,
+        blocks: {
+          "minecraft:chest": 1
+        }
       }
     }
   },
@@ -40,12 +54,16 @@ const phases: Phase[] = [
     blocksRequired: Number.POSITIVE_INFINITY,
     blocks: {
       stone: {
-        "minecraft:stone": 1,
-        "minecraft:deepslate": 1
+        blocks: {
+          "minecraft:stone": 1,
+          "minecraft:deepslate": 1
+        }
       },
       ores: {
-        "minecraft:coal_ore": 1,
-        "minecraft:iron_ore": 1
+        blocks: {
+          "minecraft:coal_ore": 1,
+          "minecraft:iron_ore": 1
+        }
       }
     }
   }
@@ -87,12 +105,18 @@ function getPhaseIndex(blocksBroken: number): number {
 
 function chooseNextBlock(index: number): string {
   const entries = Object.values(phases[index].blocks)
-    .flatMap((group) => Object.entries(group))
+    .flatMap((group) => {
+      const categoryWeight = group.weight ?? 1;
+      if (!Number.isFinite(categoryWeight) || categoryWeight <= 0) return [];
+
+      return Object.entries(group.blocks)
+        .map(([blockId, blockWeight]) => [blockId, categoryWeight * blockWeight] as const);
+    })
     .filter(([, weight]) => Number.isFinite(weight) && weight > 0);
 
   const totalWeight = entries.reduce((total, [, weight]) => total + weight, 0);
   if (totalWeight <= 0) {
-    throw new Error(`Phase "${phases[index].name}" has no blocks with a positive weight.`);
+    throw new Error(`Phase "${phases[index].name}" has no blocks with a positive effective weight.`);
   }
 
   let roll = Math.random() * totalWeight;
