@@ -61,7 +61,20 @@ function beginPlayerStart(player: Player): void {
 
 export function initializeStartSystem(): void {
   world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-    if (!initialSpawn || player.hasTag(STARTED_TAG)) return;
+    if (!initialSpawn) {
+      // Players who have already started respawn directly at the OneBlock.
+      // Keep their started state and Survival mode; they do not need START again.
+      if (player.hasTag(STARTED_TAG)) {
+        system.run(() => {
+          if (!player.isValid) return;
+          player.setGameMode(GameMode.Survival);
+          player.teleport({ x: 0, y: 70, z: 0 });
+        });
+      }
+      return;
+    }
+
+    if (player.hasTag(STARTED_TAG)) return;
 
     player.setGameMode(GameMode.Adventure);
     player.teleport(POSITIONS.SPAWN_POINT);
