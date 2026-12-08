@@ -100,11 +100,8 @@ function initializeState(): void {
 
   saveWorldState();
 
-  // Restore the persisted OneBlock if it is missing (for example after a reload).
-  const block = world.getDimension(DIMENSION_ID).getBlock(POSITIONS.KEY_BLOCK);
-  if (block && block.typeId === "minecraft:air") {
-    setKeyBlock(currentBlockId);
-  }
+  // The persisted block ID is authoritative, including after an interrupted block update.
+  setKeyBlock(currentBlockId);
 }
 
 function recordPlayerBreak(player: Player): void {
