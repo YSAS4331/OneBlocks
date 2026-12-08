@@ -141,7 +141,24 @@ function recordPlayerBreak(player: Player): void {
   player.setDynamicProperty(PLAYER_BREAKS_KEY, count + 1);
 }
 
+function liftPlayerSlightly(player: Player): void {
+  try {
+    const location = player.location;
+    player.teleport(
+      {
+        x: location.x,
+        y: location.y + 0.5,
+        z: location.z
+      },
+      { dimension: player.dimension }
+    );
+  } catch (error) {
+    console.warn(`[OneBlock] Failed to lift player after breaking the key block: ${String(error)}`);
+  }
+}
+
 function handleKeyBlockBreak(player: Player): void {
+  liftPlayerSlightly(player);
   progress += 1;
   phaseIndex = getPhaseIndex(progress);
   currentBlockId = chooseNextBlock(phaseIndex);
