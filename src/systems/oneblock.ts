@@ -169,6 +169,11 @@ export function initializeOneBlockSystem(): void {
     handleKeyBlockBreak(player);
   });
 
-  initializeState();
   console.info("[OneBlock] System subscribed to playerBreakBlock.");
+
+  // Dynamic Properties are unavailable during early execution.
+  // Defer all world-state reads and writes until the world is ready.
+  system.run(() => {
+    initializeState();
+  });
 }
