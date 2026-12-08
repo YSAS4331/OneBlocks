@@ -1,0 +1,84 @@
+import { createHash } from "node:crypto";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative, resolve } from "node:path";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+
+const inputPath = resolve(
+  process.env.ONEBLOCK_TEMPLATE ?? "template/oneblock-amulet-test.mctemplate"
+);
+const outputPath = resolve("dist/packages/OneBlock.mctemplate");
+const behaviorPackPath = "behavior_packs/OneBlock_BP/";
+const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+async function walk(directory) {
+  const result = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const fullPath = join(directory, entry.name);
+    if (entry.isDirectory()) result.push(...await walk(fullPath));
+    else if (entry.isFile() && entry.name !== ".gitkeep") result.push(fullPath);
+  }
+  return result;
+}
+
+const templateBytes = await readFile(inputPath);
+const files = unzipSync(templateBytes);
+
+for (const required of ["manifest.json", "level.dat", "db/CURRENT"]) {
+  if (!files[required]) throw new Error(`Template is missing required entry: ${required}`);
+}
+
+const dbPaths = Object.keys(files).filter((name) => name.startsWith("db/"));
+if (dbPaths.length === 0) throw new Error("Template does not contain a db/ directory.");
+
+const dbHashes = new Map(dbPaths.map((name) => [name, hash(files[name])]));
+const packManifest = JSON.parse(await readFile("manifest.json", "utf8"));
+
+for (const sourcePath of await walk("behavior_pack")) {
+  const relativePath = relative("behavior_pack", sourcePath).split("\\").join("/");
+  const targetPath = behaviorPackPath + relativePath;
+  files[targetPath] = await readFile(sourcePath);
+}
+
+files[behaviorPackPath + "manifest.json"] = await readFile("manifest.json");
+const scriptPath = resolve("dist/behavior_packs/OneBlock_BP/scripts/main.js");
+files[behaviorPackPath + "scripts/main.js"] = await readFile(scriptPath);
+
+const worldPacksPath = "world_behavior_packs.json";
+const worldPacks = files[worldPacksPath]
+  ? JSON.parse(strFromU8(files[worldPacksPath]))
+  : [];
+if (!Array.isArray(worldPacks)) {
+  throw new Error("world_behavior_packs.json must contain a JSON array.");
+}
+
+const existingIndex = worldPacks.findIndex((item) => item.pack_id === packManifest.header.uuid);
+const packReference = {
+  pack_id: packManifest.header.uuid,
+  version: packManifest.header.version
+};
+if (existingIndex >= 0) worldPacks[existingIndex] = packReference;
+else worldPacks.push(packReference);
+files[worldPacksPath] = strToU8(JSON.stringify(worldPacks, null, 2) + "\n");
+
+for (const [name, expectedHash] of dbHashes) {
+  if (hash(files[name]) !== expectedHash) {
+    throw new Error(`LevelDB data changed before packaging: ${name}`);
+  }
+}
+
+const outputBytes = zipSync(files, { level: 6 });
+const verifiedFiles = unzipSync(outputBytes);
+for (const [name, expectedHash] of dbHashes) {
+  if (!verifiedFiles[name] || hash(verifiedFiles[name]) !== expectedHash) {
+    throw new Error(`LevelDB integrity verification failed: ${name}`);
+  }
+}
+
+await mkdir(dirname(outputPath), { recursive: true });
+await rm(outputPath, { force: true });
+await writeFile(outputPath, outputBytes);
+
+console.log(`Created: ${relative(process.cwd(), outputPath)}`);
+console.log(`Template input: ${relative(process.cwd(), inputPath)}`);
+console.log(`LevelDB files preserved: ${dbPaths.length}`);
+console.log(`Output size: ${outputBytes.byteLength.toLocaleString()} bytes`);
