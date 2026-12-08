@@ -173,9 +173,9 @@ function handleKeyBlockBreak(player: Player): void {
 }
 
 export function initializeOneBlockSystem(): void {
-  // Cancel vanilla breaking so the key block produces no normal item drops.
-  // Remove it on the next tick, then advance the OneBlock progression.
-  world.beforeEvents.playerBreakBlock.subscribe((event) => {
+  // Let vanilla handle the break and its normal item drops.
+  // Only advance progression when the OneBlock key position is broken.
+  world.afterEvents.playerBreakBlock.subscribe((event) => {
     const location = event.block.location;
     if (
       location.x !== POSITIONS.KEY_BLOCK.x ||
@@ -185,20 +185,8 @@ export function initializeOneBlockSystem(): void {
       return;
     }
 
-    event.cancel = true;
-    const player = event.player;
-
-    system.run(() => {
-      try {
-        const block = world.getDimension(DIMENSION_ID).getBlock(location);
-        if (!block) return;
-        block.setType("minecraft:air");
-        console.info("[OneBlock] Key block break handled without vanilla drops.");
-        handleKeyBlockBreak(player);
-      } catch (error) {
-        console.warn(`[OneBlock] Failed to process key block break: ${String(error)}`);
-      }
-    });
+    console.info("[OneBlock] Key block break detected.");
+    handleKeyBlockBreak(event.player);
   });
 
   console.info("[OneBlock] System subscribed to playerBreakBlock.");
