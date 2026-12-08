@@ -92,12 +92,15 @@ function setKeyBlock(blockId: string): boolean {
 
 function scheduleKeyBlockPlacement(blockId: string, player?: Player): void {
   let attempts = 0;
-  const maxAttempts = 20;
+  const maxAttempts = 200;
 
   const place = (): void => {
     attempts += 1;
 
-    if (setKeyBlock(blockId)) return;
+    if (setKeyBlock(blockId)) {
+      console.info(`[OneBlock] Placed ${blockId} at ${POSITIONS.KEY_BLOCK.x}, ${POSITIONS.KEY_BLOCK.y}, ${POSITIONS.KEY_BLOCK.z} (attempt ${attempts}).`);
+      return;
+    }
 
     if (attempts < maxAttempts) {
       system.runTimeout(place, 1);
@@ -116,20 +119,17 @@ function initializeState(): void {
   progress = Math.max(0, Math.floor(readNumber(STORAGE_KEYS.progress, 0)));
   phaseIndex = getPhaseIndex(progress);
 
+  // Do not access the target block during script initialization.
+  // Its chunk may not be loaded yet; the saved ID (or a new phase block)
+  // is enough to restore it later through the retry scheduler.
   const savedBlock = world.getDynamicProperty(STORAGE_KEYS.currentBlock);
-  if (typeof savedBlock === "string" && savedBlock.length > 0) {
-    currentBlockId = savedBlock;
-  } else {
-    const existing = world.getDimension(DIMENSION_ID).getBlock(POSITIONS.KEY_BLOCK);
-    currentBlockId = existing && existing.typeId !== "minecraft:air"
-      ? existing.typeId
-      : chooseNextBlock(phaseIndex);
-  }
+  currentBlockId = typeof savedBlock === "string" && savedBlock.length > 0
+    ? savedBlock
+    : chooseNextBlock(phaseIndex);
 
   saveWorldState();
+  console.info(`[OneBlock] State initialized: progress=${progress}, phase=${phases[phaseIndex].name}, block=${currentBlockId}`);
 
-  // Wait until the world has ticked before accessing the target block.
-  // The persisted block ID remains authoritative after interrupted updates.
   scheduleKeyBlockPlacement(currentBlockId);
 }
 
@@ -154,8 +154,7 @@ function handleKeyBlockBreak(player: Player): void {
 }
 
 export function initializeOneBlockSystem(): void {
-  initializeState();
-
+  // Subscribe before any chunk-dependent block access or placement attempt.
   world.afterEvents.playerBreakBlock.subscribe(({ block, player }) => {
     const location = block.location;
     if (
@@ -166,6 +165,10 @@ export function initializeOneBlockSystem(): void {
       return;
     }
 
+    console.info("[OneBlock] Key block break detected.");
     handleKeyBlockBreak(player);
   });
+
+  initializeState();
+  console.info("[OneBlock] System subscribed to playerBreakBlock.");
 }
