@@ -31,6 +31,14 @@ const dbPaths = Object.keys(files).filter((name) => name.startsWith("db/"));
 if (dbPaths.length === 0) throw new Error("Template does not contain a db/ directory.");
 
 const dbHashes = new Map(dbPaths.map((name) => [name, hash(files[name])]));
+
+const worldManifest = JSON.parse(strFromU8(files["manifest.json"]));
+if (!worldManifest.header) {
+  throw new Error("World template manifest is missing its header.");
+}
+worldManifest.header.base_game_version = [1, 26, 70];
+files["manifest.json"] = strToU8(JSON.stringify(worldManifest, null, 2) + "\n");
+
 const packManifest = JSON.parse(await readFile("manifest.json", "utf8"));
 
 for (const sourcePath of await walk("behavior_pack")) {
@@ -74,11 +82,22 @@ for (const [name, expectedHash] of dbHashes) {
   }
 }
 
+const verifiedWorldManifest = JSON.parse(strFromU8(verifiedFiles["manifest.json"]));
+const verifiedPackManifest = JSON.parse(strFromU8(verifiedFiles[behaviorPackPath + "manifest.json"]));
+if (JSON.stringify(verifiedWorldManifest.header.base_game_version) !== JSON.stringify([1, 26, 70])) {
+  throw new Error("World template base_game_version verification failed.");
+}
+if (JSON.stringify(verifiedPackManifest.header.min_engine_version) !== JSON.stringify([1, 26, 70])) {
+  throw new Error("Behavior pack min_engine_version verification failed.");
+}
+
 await mkdir(dirname(outputPath), { recursive: true });
 await rm(outputPath, { force: true });
 await writeFile(outputPath, outputBytes);
 
 console.log(`Created: ${relative(process.cwd(), outputPath)}`);
 console.log(`Template input: ${relative(process.cwd(), inputPath)}`);
+console.log("World template base_game_version: 1.26.70");
+console.log("Behavior pack min_engine_version: 1.26.70");
 console.log(`LevelDB files preserved: ${dbPaths.length}`);
 console.log(`Output size: ${outputBytes.byteLength.toLocaleString()} bytes`);
