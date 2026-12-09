@@ -154,7 +154,16 @@ export function initializeStartSystem(): void {
     player.teleport(POSITIONS.SPAWN_POINT);
   });
 
+  console.warn("[START DEBUG] buttonPush listener registered.");
+
   world.afterEvents.buttonPush.subscribe(({ block, source }) => {
+    console.warn("[START DEBUG] buttonPush event received.", JSON.stringify({
+      block: block.location,
+      blockTypeId: block.typeId,
+      sourceTypeId: source?.typeId ?? null,
+      sourceId: source?.id ?? null
+    }));
+
     if (block.location.x !== POSITIONS.START_BUTTON.x
       || block.location.y !== POSITIONS.START_BUTTON.y
       || block.location.z !== POSITIONS.START_BUTTON.z) {
@@ -163,11 +172,19 @@ export function initializeStartSystem(): void {
 
     // Avoid instanceof checks on Script API entity wrappers. Resolve the
     // player from the current world session using the source entity ID.
-    if (!source || source.typeId !== "minecraft:player") return;
+    if (!source || source.typeId !== "minecraft:player") {
+      console.warn("[START DEBUG] START button was pushed, but source was not a player.");
+      return;
+    }
 
     const player = world.getPlayers().find((candidate) => candidate.id === source.id);
-    if (!player) return;
+    if (!player) {
+      console.warn("[START DEBUG] START button source player was not found in world.getPlayers().");
+      return;
+    }
 
+    player.sendMessage("[START DEBUG] START button event detected.");
+    console.warn(`[START DEBUG] Starting player: ${player.name} (${player.id}).`);
     beginPlayerStart(player);
   });
 
