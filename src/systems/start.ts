@@ -161,8 +161,14 @@ export function initializeStartSystem(): void {
       return;
     }
 
-    if (!(source instanceof Player)) return;
-    beginPlayerStart(source);
+    // Avoid instanceof checks on Script API entity wrappers. Resolve the
+    // player from the current world session using the source entity ID.
+    if (!source || source.typeId !== "minecraft:player") return;
+
+    const player = world.getPlayers().find((candidate) => candidate.id === source.id);
+    if (!player) return;
+
+    beginPlayerStart(player);
   });
 
   world.afterEvents.playerLeave.subscribe(({ playerId }) => {
