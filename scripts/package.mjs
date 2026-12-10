@@ -99,7 +99,7 @@ if (JSON.stringify(verifiedPackManifest.header.min_engine_version) !== JSON.stri
 }
 if (
   verifiedWorldPacks.filter((item) => item.pack_id === currentPackUuid).length !== 1 ||
-  verifiedWorldPacks.some((item) => previousPackUuids.has(item.pack_id))
+  verifiedWorldPacks.some((item) => item.pack_id !== currentPackUuid && previousPackUuids.has(item.pack_id))
 ) {
   throw new Error("world_behavior_packs.json UUID verification failed.");
 }
