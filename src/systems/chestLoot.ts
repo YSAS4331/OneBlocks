@@ -1,6 +1,7 @@
 import { ItemStack, system, world } from "@minecraft/server";
 import { POSITIONS } from "../config/positions.js";
 import { PHASE_CHEST_LOOT, CHEST_RARITY_CHANCES } from "../config/chestLoot.js";
+import { logger } from "../utils/logger.js";
 
 const MAX_ATTEMPTS = 20;
 
