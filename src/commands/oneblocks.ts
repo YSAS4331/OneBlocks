@@ -28,6 +28,7 @@ async function showSettings(player: Player): Promise<void> {
     player.sendMessage(`§a[OneBlocks] Logging ${!loggingEnabled ? "enabled" : "disabled"}.`);
   } catch (error) {
     player.sendMessage("§c[OneBlocks] Could not open settings. Close other forms and try again.");
+    return;
   } finally {
     openForms.delete(player.id);
   }
