@@ -47,7 +47,8 @@ export function registerOneBlocksCommands(): void {
       {
         name: "oneblocks:oneblocks",
         description: "Open OneBlocks settings.",
-        permissionLevel: CommandPermissionLevel.GameDirectors
+        permissionLevel: CommandPermissionLevel.GameDirectors,
+        cheatsRequired: false
       },
       (origin) => {
         const source = origin.sourceEntity;
