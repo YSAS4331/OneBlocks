@@ -34,7 +34,7 @@ async function showSettings(player: Player): Promise<void> {
   }
 
   // Reopen after the previous form has fully closed.
-  if (player.isValid()) {
+  if (player.isValid) {
     system.run(() => {
       void showSettings(player);
     });
