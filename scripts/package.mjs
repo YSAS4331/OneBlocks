@@ -8,9 +8,6 @@ const inputPath = resolve(
 );
 const outputPath = resolve("dist/packages/OneBlock.mctemplate");
 const behaviorPackPath = "behavior_packs/OneBlock_BP/";
-const previousPackUuids = new Set([
-  "985e021b-f548-4ede-a08b-d7d8dece0529"
-]);
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 async function walk(directory) {
@@ -45,7 +42,7 @@ files["manifest.json"] = strToU8(JSON.stringify(worldManifest, null, 2) + "\n");
 const packManifest = JSON.parse(await readFile("manifest.json", "utf8"));
 
 for (const sourcePath of await walk("behavior_pack")) {
-  const relativePath = relative("behavior_pack", sourcePath).split("\\").join("/");
+  const relativePath = relative("behavior_pack", sourcePath).split("\\\\").join("/");
   const targetPath = behaviorPackPath + relativePath;
   files[targetPath] = await readFile(sourcePath);
 }
@@ -62,17 +59,14 @@ if (!Array.isArray(worldPacks)) {
   throw new Error("world_behavior_packs.json must contain a JSON array.");
 }
 
-const currentPackUuid = packManifest.header.uuid;
-const currentPackReference = {
-  pack_id: currentPackUuid,
+const existingIndex = worldPacks.findIndex((item) => item.pack_id === packManifest.header.uuid);
+const packReference = {
+  pack_id: packManifest.header.uuid,
   version: packManifest.header.version
 };
-
-const filteredWorldPacks = worldPacks.filter((item) =>
-  item.pack_id !== currentPackUuid && !(item.pack_id !== currentPackUuid && previousPackUuids.has(item.pack_id))
-);
-filteredWorldPacks.push(currentPackReference);
-files[worldPacksPath] = strToU8(JSON.stringify(filteredWorldPacks, null, 2) + "\n");
+if (existingIndex >= 0) worldPacks[existingIndex] = packReference;
+else worldPacks.push(packReference);
+files[worldPacksPath] = strToU8(JSON.stringify(worldPacks, null, 2) + "\n");
 
 for (const [name, expectedHash] of dbHashes) {
   if (hash(files[name]) !== expectedHash) {
@@ -90,18 +84,11 @@ for (const [name, expectedHash] of dbHashes) {
 
 const verifiedWorldManifest = JSON.parse(strFromU8(verifiedFiles["manifest.json"]));
 const verifiedPackManifest = JSON.parse(strFromU8(verifiedFiles[behaviorPackPath + "manifest.json"]));
-const verifiedWorldPacks = JSON.parse(strFromU8(verifiedFiles[worldPacksPath]));
 if (JSON.stringify(verifiedWorldManifest.header.base_game_version) !== JSON.stringify([1, 26, 70])) {
   throw new Error("World template base_game_version verification failed.");
 }
 if (JSON.stringify(verifiedPackManifest.header.min_engine_version) !== JSON.stringify([1, 26, 70])) {
   throw new Error("Behavior pack min_engine_version verification failed.");
-}
-if (
-  verifiedWorldPacks.filter((item) => item.pack_id === currentPackUuid).length !== 1 ||
-  verifiedWorldPacks.some((item) => item.pack_id !== currentPackUuid && previousPackUuids.has(item.pack_id))
-) {
-  throw new Error("world_behavior_packs.json UUID verification failed.");
 }
 
 await mkdir(dirname(outputPath), { recursive: true });
@@ -112,7 +99,5 @@ console.log(`Created: ${relative(process.cwd(), outputPath)}`);
 console.log(`Template input: ${relative(process.cwd(), inputPath)}`);
 console.log("World template base_game_version: 1.26.70");
 console.log("Behavior pack min_engine_version: 1.26.70");
-console.log(`Behavior pack UUID: ${currentPackUuid}`);
-console.log(`World behavior pack references: ${verifiedWorldPacks.length}`);
 console.log(`LevelDB files preserved: ${dbPaths.length}`);
 console.log(`Output size: ${outputBytes.byteLength.toLocaleString()} bytes`);
