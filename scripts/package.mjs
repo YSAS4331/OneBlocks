@@ -9,7 +9,7 @@ const inputPath = resolve(
 const outputPath = resolve("dist/packages/OneBlock.mctemplate");
 const behaviorPackPath = "behavior_packs/OneBlock_BP/";
 const previousPackUuids = new Set([
-  "985e021b-f548-4ede-a08b-d7d8dece0529"
+  "35f62870-922f-4b3b-9054-d21b00a32017"
 ]);
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
