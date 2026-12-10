@@ -12,7 +12,7 @@ import { initializeMobRushSystem } from "./systems/mobRush.js";
 import { initializeStartSystem } from "./systems/start.js";
 import { initializeOneBlockSystem } from "./systems/oneblock.js";
 
-console.error("[OneBlocks][DIAG] ENTRY_LOADED");
+console.warn("[OneBlocks][command] main.ts loaded.");
 
 function applyConfig(name: ConfigName, value: boolean): void {
   setConfig(name, value);
@@ -48,26 +48,15 @@ async function showSettingsUI(player: Player): Promise<void> {
   }
 }
 
-system.beforeEvents.startup.subscribe((event) => {
-  console.error("[OneBlocks][DIAG] STARTUP_RECEIVED");
+system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
+  console.warn("[OneBlocks][command] Startup event received.");
 
   try {
-    const registry = event.customCommandRegistry;
-    console.error(
-      "[OneBlocks][DIAG] REGISTRY_CHECK",
-      registry ? "AVAILABLE" : "MISSING"
-    );
-
-    if (!registry) {
-      throw new Error("customCommandRegistry is unavailable.");
-    }
-
-    registry.registerCommand(
+    customCommandRegistry.registerCommand(
       {
         name: "ob:oneblocks",
         description: "Open OneBlocks settings",
-        // Diagnostic only: temporarily remove the permission gate.
-        permissionLevel: CommandPermissionLevel.Any,
+        permissionLevel: CommandPermissionLevel.GameDirectors,
         cheatsRequired: false
       },
       (origin) => {
@@ -91,9 +80,9 @@ system.beforeEvents.startup.subscribe((event) => {
       }
     );
 
-    console.error("[OneBlocks][DIAG] REGISTER_SUCCESS ob:oneblocks");
+    console.warn("[OneBlocks][command] Registered ob:oneblocks.");
   } catch (error) {
-    console.error("[OneBlocks][DIAG] REGISTER_FAILED", error);
+    console.error("[OneBlocks] Command registration failed:", error);
   }
 });
 
@@ -101,4 +90,3 @@ initializeLoggingSystem();
 initializeStartSystem();
 initializeOneBlockSystem();
 initializeMobRushSystem();
-console.error("[OneBlocks][DIAG] INITIALIZERS_COMPLETED");
