@@ -45,7 +45,7 @@ files["manifest.json"] = strToU8(JSON.stringify(worldManifest, null, 2) + "\n");
 const packManifest = JSON.parse(await readFile("manifest.json", "utf8"));
 
 for (const sourcePath of await walk("behavior_pack")) {
-  const relativePath = relative("behavior_pack", sourcePath).split("\\\\").join("/");
+  const relativePath = relative("behavior_pack", sourcePath).split("\\").join("/");
   const targetPath = behaviorPackPath + relativePath;
   files[targetPath] = await readFile(sourcePath);
 }
