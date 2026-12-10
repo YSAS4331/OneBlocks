@@ -74,13 +74,13 @@ function tryPopulate(phaseIndex: number, attempt: number): void {
     const container = inventory?.container;
     if (!container) {
       if (attempt < MAX_ATTEMPTS) system.runTimeout(() => tryPopulate(phaseIndex, attempt + 1), 1);
-      else console.warn("[OneBlock] Chest inventory was not available.");
+      else logger.warn("[OneBlock] Chest inventory was not available.");
       return;
     }
 
     const plannedStacks = createPlannedStacks(phaseIndex);
     if (plannedStacks.length > container.size) {
-      console.warn(`[OneBlock] Chest loot has ${plannedStacks.length} stacks for ${container.size} slots; excess stacks were omitted.`);
+      logger.warn(`[OneBlock] Chest loot has ${plannedStacks.length} stacks for ${container.size} slots; excess stacks were omitted.`);
     }
 
     container.clearAll();
@@ -89,9 +89,9 @@ function tryPopulate(phaseIndex: number, attempt: number): void {
       container.setItem(slots[i], plannedStacks[i]);
     }
 
-    console.info(`[OneBlock] Generated ${Math.min(plannedStacks.length, slots.length)} loot stacks in the OneBlock chest.`);
+    logger.info(`[OneBlock] Generated ${Math.min(plannedStacks.length, slots.length)} loot stacks in the OneBlock chest.`);
   } catch (error) {
-    console.warn(`[OneBlock] Failed to generate chest loot: ${String(error)}`);
+    logger.warn(`[OneBlock] Failed to generate chest loot: ${String(error)}`);
   }
 }
 

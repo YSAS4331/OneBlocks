@@ -7,6 +7,7 @@ import {
   system
 } from "@minecraft/server";
 import { POSITIONS } from "../config/positions.js";
+import { logger } from "../utils/logger.js";
 
 const STARTED_TAG = "oneblock:started";
 const TELEPORT_TICK = 10;
@@ -80,7 +81,7 @@ function teleportToSafeOneBlockPosition(
         return;
       }
     } catch (error) {
-      console.warn(`[START] Safe spawn search failed: ${String(error)}`);
+      logger.warn(`[START] Safe spawn search failed: ${String(error)}`);
     }
 
     attempts += 1;
@@ -89,7 +90,7 @@ function teleportToSafeOneBlockPosition(
       return;
     }
 
-    console.warn("[START] Could not find a safe OneBlock spawn position.");
+    logger.warn("[START] Could not find a safe OneBlock spawn position.");
     player.sendMessage("Could not find a safe spawn position. Please contact an administrator.");
     onArrive?.();
   };
@@ -154,10 +155,10 @@ export function initializeStartSystem(): void {
     player.teleport(POSITIONS.SPAWN_POINT);
   });
 
-  console.warn("[START DEBUG] buttonPush listener registered.");
+  logger.debug("[START] buttonPush listener registered.");
 
   world.afterEvents.buttonPush.subscribe(({ block, source }) => {
-    console.warn("[START DEBUG] buttonPush event received.", JSON.stringify({
+    logger.debug("[START] buttonPush event received.", JSON.stringify({
       block: block.location,
       blockTypeId: block.typeId,
       sourceTypeId: source?.typeId ?? null,
@@ -173,18 +174,17 @@ export function initializeStartSystem(): void {
     // Avoid instanceof checks on Script API entity wrappers. Resolve the
     // player from the current world session using the source entity ID.
     if (!source || source.typeId !== "minecraft:player") {
-      console.warn("[START DEBUG] START button was pushed, but source was not a player.");
+      logger.debug("[START] START button was pushed, but source was not a player.");
       return;
     }
 
     const player = world.getPlayers().find((candidate) => candidate.id === source.id);
     if (!player) {
-      console.warn("[START DEBUG] START button source player was not found in world.getPlayers().");
+      logger.debug("[START] START button source player was not found in world.getPlayers().");
       return;
     }
 
-    player.sendMessage("[START DEBUG] START button event detected.");
-    console.warn(`[START DEBUG] Starting player: ${player.name} (${player.id}).`);
+    logger.debug(`[START] Starting player: ${player.name} (${player.id}).`);
     beginPlayerStart(player);
   });
 

@@ -6,6 +6,7 @@ import {
 } from "@minecraft/server";
 import { POSITIONS } from "../config/positions.js";
 import { scheduleOneBlockChestLoot } from "./chestLoot.js";
+import { logger } from "../utils/logger.js";
 
 type BlockSelectionConfig = {
   weight?: number;
@@ -175,7 +176,7 @@ function setKeyBlock(blockId: string): boolean {
     block.setPermutation(BlockPermutation.resolve(blockId));
     return true;
   } catch (error) {
-    console.warn(`[OneBlock] Failed to set ${blockId}: ${String(error)}`);
+    logger.warn(`[OneBlock] Failed to set ${blockId}: ${String(error)}`);
     return false;
   }
 }
@@ -188,7 +189,7 @@ function scheduleKeyBlockPlacement(blockId: string, player?: Player): void {
     attempts += 1;
 
     if (setKeyBlock(blockId)) {
-      console.info(`[OneBlock] Placed ${blockId} at ${POSITIONS.KEY_BLOCK.x}, ${POSITIONS.KEY_BLOCK.y}, ${POSITIONS.KEY_BLOCK.z} (attempt ${attempts}).`);
+      logger.info(`[OneBlock] Placed ${blockId} at ${POSITIONS.KEY_BLOCK.x}, ${POSITIONS.KEY_BLOCK.y}, ${POSITIONS.KEY_BLOCK.z} (attempt ${attempts}).`);
       if (blockId === "minecraft:chest") scheduleOneBlockChestLoot(phaseIndex);
       return;
     }
@@ -199,7 +200,7 @@ function scheduleKeyBlockPlacement(blockId: string, player?: Player): void {
     }
 
     const message = `[OneBlock] Could not place the next block at ${POSITIONS.KEY_BLOCK.x}, ${POSITIONS.KEY_BLOCK.y}, ${POSITIONS.KEY_BLOCK.z} after ${maxAttempts} attempts.`;
-    console.warn(message);
+    logger.warn(message);
     player?.sendMessage(message);
   };
 
@@ -219,7 +220,7 @@ function initializeState(): void {
     : chooseNextBlock(phaseIndex);
 
   saveWorldState();
-  console.info(`[OneBlock] State initialized: progress=${progress}, phase=${phases[phaseIndex].name}, block=${currentBlockId}`);
+  logger.info(`[OneBlock] State initialized: progress=${progress}, phase=${phases[phaseIndex].name}, block=${currentBlockId}`);
 
   scheduleKeyBlockPlacement(currentBlockId);
 }
@@ -244,7 +245,7 @@ function liftPlayerSlightly(player: Player): void {
       { dimension: player.dimension }
     );
   } catch (error) {
-    console.warn(`[OneBlock] Failed to lift player after breaking the key block: ${String(error)}`);
+    logger.warn(`[OneBlock] Failed to lift player after breaking the key block: ${String(error)}`);
   }
 }
 
@@ -274,11 +275,11 @@ export function initializeOneBlockSystem(): void {
       return;
     }
 
-    console.info("[OneBlock] Key block break detected.");
+    logger.info("[OneBlock] Key block break detected.");
     handleKeyBlockBreak(event.player);
   });
 
-  console.info("[OneBlock] System subscribed to playerBreakBlock.");
+  logger.info("[OneBlock] System subscribed to playerBreakBlock.");
 
   // Dynamic Properties are unavailable during early execution.
   // Defer all world-state reads and writes until the world is ready.
