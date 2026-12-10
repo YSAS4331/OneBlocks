@@ -1,6 +1,5 @@
 import {
   CommandPermissionLevel,
-  CustomCommandParamType,
   CustomCommandStatus,
   Player,
   system
@@ -9,17 +8,15 @@ import { ModalFormData } from "@minecraft/server-ui";
 import { getConfig, setConfig, type ConfigName } from "../utils/config.js";
 import { setLoggingEnabled } from "../utils/logger.js";
 
+console.warn("[OneBlocks][command] Module loaded.");
+
 function applyConfig(name: ConfigName, value: boolean): void {
   setConfig(name, value);
-
-  if (name === "enableLogging") {
-    setLoggingEnabled(value);
-  }
+  if (name === "enableLogging") setLoggingEnabled(value);
 }
 
 async function showSettingsUI(player: Player): Promise<void> {
   const form = new ModalFormData().title("OneBlocks 設定");
-
   form.toggle("ログ出力を有効化", {
     defaultValue: getConfig("enableLogging")
   });
@@ -48,85 +45,43 @@ async function showSettingsUI(player: Player): Promise<void> {
 }
 
 export function registerOneBlocksCommands(): void {
-  system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
-    try {
-      customCommandRegistry.registerEnum("ob:subcommand", [
-        "enableLogging",
-        "mobRush"
-      ]);
+  console.warn("[OneBlocks][command] Register function called.");
 
+  system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
+    console.warn("[OneBlocks][command] Startup event received.");
+
+    try {
       customCommandRegistry.registerCommand(
         {
           name: "ob:oneblocks",
-          description: "OneBlocksの設定を開きます",
+          description: "Open OneBlocks settings",
           permissionLevel: CommandPermissionLevel.GameDirectors,
-          cheatsRequired: false,
-          optionalParameters: [
-            {
-              name: "ob:subcommand",
-              type: CustomCommandParamType.Enum
-            },
-            {
-              name: "value",
-              type: CustomCommandParamType.Boolean
-            }
-          ]
+          cheatsRequired: false
         },
-        (origin, action, value) => {
+        (origin) => {
           const sender = origin.sourceEntity;
 
-          if (!action) {
-            if (!(sender instanceof Player)) {
-              return {
-                status: CustomCommandStatus.Failure,
-                message: "プレイヤーのみ実行できます"
-              };
-            }
-
-            system.runTimeout(() => {
-              if (sender.isValid) {
-                void showSettingsUI(sender);
-              }
-            }, 5);
-
-            return {
-              status: CustomCommandStatus.Success,
-              message: "OneBlocks 設定を開きます"
-            };
-          }
-
-          if (action !== "enableLogging" && action !== "mobRush") {
+          if (!(sender instanceof Player)) {
             return {
               status: CustomCommandStatus.Failure,
-              message: "不明な設定項目です"
+              message: "This command can only be used by a player."
             };
           }
 
-          if (typeof value !== "boolean") {
-            return {
-              status: CustomCommandStatus.Failure,
-              message: "true または false を指定してください"
-            };
-          }
-
-          system.run(() => {
-            applyConfig(action as ConfigName, value);
-            if (sender instanceof Player && sender.isValid) {
-              sender.sendMessage(
-                `§a[OneBlocks] ${action} を ${value ? "有効" : "無効"}にしました`
-              );
-            }
-          });
+          system.runTimeout(() => {
+            if (sender.isValid) void showSettingsUI(sender);
+          }, 5);
 
           return {
-            status: CustomCommandStatus.Success
+            status: CustomCommandStatus.Success,
+            message: "Opening OneBlocks settings."
           };
         }
       );
 
-      console.warn("[OneBlocks] Custom command registered: ob:oneblocks");
+      console.warn("[OneBlocks][command] Registered ob:oneblocks.");
     } catch (error) {
-      console.error("[OneBlocks] Custom command registration failed:", error);
+      console.error("[OneBlocks][command] Registration failed:", error);
     }
   });
 }
