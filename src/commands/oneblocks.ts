@@ -18,7 +18,7 @@ async function showSettings(player: Player): Promise<void> {
     const response = await new ActionFormData()
       .title("OneBlocks Settings")
       .body("Configure OneBlocks runtime settings.")
-      .button(`Logging: ${loggingEnabled ? "ON" : "OFF"}\\n§7Click to toggle`)
+      .button(`Logging: ${loggingEnabled ? "ON" : "OFF"}\n§7Click to toggle`)
       .button("Close")
       .show(player);
 
