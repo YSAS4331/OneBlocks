@@ -4,6 +4,7 @@ import {
   Vector3,
   world
 } from "@minecraft/server";
+import { getConfig } from "../utils/config.js";
 import { logger } from "../utils/logger.js";
 
 export type MobRushOptions = {
@@ -64,6 +65,11 @@ function spawnNextMob(dimension: Dimension, options: MobRushOptions): void {
 }
 
 export function startMobRush(options: MobRushOptions): boolean {
+  if (!getConfig("mobRush")) {
+    logger.warn("Mob Rush start ignored because it is disabled in settings.");
+    return false;
+  }
+
   if (activeRunId !== undefined) {
     logger.warn("Mob Rush start ignored because a run is already active.");
     return false;
@@ -79,6 +85,10 @@ export function startMobRush(options: MobRushOptions): boolean {
   const dimension = world.getDimension(options.dimensionId);
   activeRunId = system.runInterval(() => {
     if (!activeOptions) return;
+    if (!getConfig("mobRush")) {
+      stopMobRush();
+      return;
+    }
     spawnNextMob(dimension, activeOptions);
   }, options.spawnIntervalTicks);
 
