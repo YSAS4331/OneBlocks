@@ -1,11 +1,92 @@
-import { registerOneBlocksCommands } from "./commands/oneblocks.js";
+import {
+  CommandPermissionLevel,
+  CustomCommandStatus,
+  Player,
+  system
+} from "@minecraft/server";
+import { ModalFormData } from "@minecraft/server-ui";
+import { getConfig, setConfig, type ConfigName } from "./utils/config.js";
+import { setLoggingEnabled } from "./utils/logger.js";
 import { initializeLoggingSystem } from "./systems/logging.js";
 import { initializeMobRushSystem } from "./systems/mobRush.js";
 import { initializeStartSystem } from "./systems/start.js";
 import { initializeOneBlockSystem } from "./systems/oneblock.js";
 
+console.warn("[OneBlocks][command] main.ts loaded.");
+
+function applyConfig(name: ConfigName, value: boolean): void {
+  setConfig(name, value);
+  if (name === "enableLogging") setLoggingEnabled(value);
+}
+
+async function showSettingsUI(player: Player): Promise<void> {
+  const form = new ModalFormData().title("OneBlocks 設定");
+  form.toggle("ログ出力を有効化", {
+    defaultValue: getConfig("enableLogging")
+  });
+  form.toggle("モブラッシュを有効化", {
+    defaultValue: getConfig("mobRush")
+  });
+
+  try {
+    const response = await form.show(player);
+    if (response.canceled || !response.formValues) return;
+
+    const [enableLogging, mobRush] = response.formValues;
+    if (typeof enableLogging !== "boolean" || typeof mobRush !== "boolean") {
+      throw new Error("Invalid settings form values.");
+    }
+
+    applyConfig("enableLogging", enableLogging);
+    applyConfig("mobRush", mobRush);
+    player.sendMessage("§a[OneBlocks] 設定を保存しました");
+  } catch (error) {
+    console.error("[OneBlocks] Settings form failed:", error);
+    if (player.isValid) {
+      player.sendMessage("§c[OneBlocks] 設定画面を開けませんでした");
+    }
+  }
+}
+
+system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
+  console.warn("[OneBlocks][command] Startup event received.");
+
+  try {
+    customCommandRegistry.registerCommand(
+      {
+        name: "ob:oneblocks",
+        description: "Open OneBlocks settings",
+        permissionLevel: CommandPermissionLevel.GameDirectors,
+        cheatsRequired: false
+      },
+      (origin) => {
+        const sender = origin.sourceEntity;
+
+        if (!(sender instanceof Player)) {
+          return {
+            status: CustomCommandStatus.Failure,
+            message: "This command can only be used by a player."
+          };
+        }
+
+        system.runTimeout(() => {
+          if (sender.isValid) void showSettingsUI(sender);
+        }, 5);
+
+        return {
+          status: CustomCommandStatus.Success,
+          message: "Opening OneBlocks settings."
+        };
+      }
+    );
+
+    console.warn("[OneBlocks][command] Registered ob:oneblocks.");
+  } catch (error) {
+    console.error("[OneBlocks] Command registration failed:", error);
+  }
+});
+
 initializeLoggingSystem();
-registerOneBlocksCommands();
 initializeStartSystem();
 initializeOneBlockSystem();
 initializeMobRushSystem();
