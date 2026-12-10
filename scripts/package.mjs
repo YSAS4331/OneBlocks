@@ -69,7 +69,7 @@ const currentPackReference = {
 };
 
 const filteredWorldPacks = worldPacks.filter((item) =>
-  item.pack_id !== currentPackUuid && !previousPackUuids.has(item.pack_id)
+  item.pack_id !== currentPackUuid && !(item.pack_id !== currentPackUuid && previousPackUuids.has(item.pack_id))
 );
 filteredWorldPacks.push(currentPackReference);
 files[worldPacksPath] = strToU8(JSON.stringify(filteredWorldPacks, null, 2) + "\n");
