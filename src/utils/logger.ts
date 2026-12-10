@@ -1,6 +1,5 @@
-import { world } from "@minecraft/server";
+import { getConfig, setConfig } from "./config.js";
 
-const LOGGING_PROPERTY = "oneblocks:enable_logging";
 let loggingEnabled = false;
 
 type LogArguments = unknown[];
@@ -19,8 +18,8 @@ export const logger = {
 
 export function loadLoggingSetting(): void {
   try {
-    loggingEnabled = world.getDynamicProperty(LOGGING_PROPERTY) === true;
-  } catch (error) {
+    loggingEnabled = getConfig("enableLogging");
+  } catch {
     loggingEnabled = false;
   }
 }
@@ -28,7 +27,7 @@ export function loadLoggingSetting(): void {
 export function setLoggingEnabled(enabled: boolean): void {
   loggingEnabled = enabled;
   try {
-    world.setDynamicProperty(LOGGING_PROPERTY, enabled);
+    setConfig("enableLogging", enabled);
   } catch (error) {
     loggingEnabled = false;
     console.error("[OneBlocks] Failed to save logging setting:", error);
