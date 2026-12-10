@@ -63,9 +63,8 @@ export function registerOneBlocksCommands(): void {
           cheatsRequired: false,
           optionalParameters: [
             {
-              name: "action",
-              type: CustomCommandParamType.Enum,
-              enumName: "ob:subcommand"
+              name: "ob:subcommand",
+              type: CustomCommandParamType.Enum
             },
             {
               name: "value",
