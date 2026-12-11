@@ -5,11 +5,6 @@ export const CONFIG_SCHEMA = {
     key: "oneblocks:enable_logging",
     default: false,
     label: "ログ出力を有効化"
-  },
-  mobRush: {
-    key: "oneblocks:mob_rush_enabled",
-    default: true,
-    label: "モブラッシュを有効化"
   }
 } as const;
 
