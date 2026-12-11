@@ -5,14 +5,14 @@ import {
   system
 } from "@minecraft/server";
 import { ModalFormData } from "@minecraft/server-ui";
-import { getConfig, setConfig, type ConfigName } from "../utils/config.js";
+import { getConfig, setConfig } from "../utils/config.js";
 import { setLoggingEnabled } from "../utils/logger.js";
 
 console.warn("[OneBlocks][command] Module loaded.");
 
-function applyConfig(name: ConfigName, value: boolean): void {
-  setConfig(name, value);
-  if (name === "enableLogging") setLoggingEnabled(value);
+function applyLoggingConfig(value: boolean): void {
+  setConfig("enableLogging", value);
+  setLoggingEnabled(value);
 }
 
 async function showSettingsUI(player: Player): Promise<void> {
@@ -20,21 +20,17 @@ async function showSettingsUI(player: Player): Promise<void> {
   form.toggle("ログ出力を有効化", {
     defaultValue: getConfig("enableLogging")
   });
-  form.toggle("モブラッシュを有効化", {
-    defaultValue: getConfig("mobRush")
-  });
 
   try {
     const response = await form.show(player);
     if (response.canceled || !response.formValues) return;
 
-    const [enableLogging, mobRush] = response.formValues;
-    if (typeof enableLogging !== "boolean" || typeof mobRush !== "boolean") {
+    const [enableLogging] = response.formValues;
+    if (typeof enableLogging !== "boolean") {
       throw new Error("Invalid settings form values.");
     }
 
-    applyConfig("enableLogging", enableLogging);
-    applyConfig("mobRush", mobRush);
+    applyLoggingConfig(enableLogging);
     player.sendMessage("§a[OneBlocks] 設定を保存しました");
   } catch (error) {
     console.error("[OneBlocks] Settings form failed:", error);
