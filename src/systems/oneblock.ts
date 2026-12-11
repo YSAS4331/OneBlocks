@@ -167,14 +167,20 @@ function chooseNextBlock(index: number): string {
   return weightedEntries[weightedEntries.length - 1][0];
 }
 
-function setKeyBlock(blockId: string): boolean {
+type BlockPlacementResult = "placed" | "existing" | false;
+
+function setKeyBlock(blockId: string): BlockPlacementResult {
   try {
     const dimension = world.getDimension(DIMENSION_ID);
     const block = dimension.getBlock(POSITIONS.KEY_BLOCK);
     if (!block) return false;
 
+    // Reuse an existing block instead of resetting its state. This is
+    // especially important for chests, whose inventory is saved by the world.
+    if (block.typeId === blockId) return "existing";
+
     block.setPermutation(BlockPermutation.resolve(blockId));
-    return true;
+    return "placed";
   } catch (error) {
     logger.warn(`[OneBlock] Failed to set ${blockId}: ${String(error)}`);
     return false;
@@ -188,7 +194,13 @@ function scheduleKeyBlockPlacement(blockId: string, player?: Player): void {
   const place = (): void => {
     attempts += 1;
 
-    if (setKeyBlock(blockId)) {
+    const result = setKeyBlock(blockId);
+    if (result === "existing") {
+      logger.info(`[OneBlock] Kept existing ${blockId} at ${POSITIONS.KEY_BLOCK.x}, ${POSITIONS.KEY_BLOCK.y}, ${POSITIONS.KEY_BLOCK.z}; its state was preserved.`);
+      return;
+    }
+
+    if (result === "placed") {
       logger.info(`[OneBlock] Placed ${blockId} at ${POSITIONS.KEY_BLOCK.x}, ${POSITIONS.KEY_BLOCK.y}, ${POSITIONS.KEY_BLOCK.z} (attempt ${attempts}).`);
       if (blockId === "minecraft:chest") scheduleOneBlockChestLoot(phaseIndex);
       return;
