@@ -35,6 +35,8 @@ export function compilePool(groups: readonly WeightedGroup[]): Pool {
   }
 
   if (ids.length === 0) throw new Error("Block pool is empty.");
+  // Each weight can be finite while their sum overflows to Infinity.
+  if (!Number.isFinite(total)) throw new Error("Block pool total weight is not finite.");
   return { ids, cumulative, total };
 }
 

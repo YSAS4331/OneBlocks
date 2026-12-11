@@ -18,7 +18,17 @@ const DIMENSION_ID = "overworld";
 const CHEST_ID = "minecraft:chest";
 const PLACE_MAX_ATTEMPTS = 200;
 
+// "starting": waiting for the world to be ready. "disabled": a problem was
+// found and nothing is read, written or placed until it is fixed.
+type Status = "starting" | "ready" | "disabled";
+
+let status: Status = "starting";
 let state: OneBlockState = { v: 1, progress: 0, currentBlock: "" };
+
+function disable(reason: string): void {
+  status = "disabled";
+  console.error(`[OneBlocks] OneBlock system disabled: ${reason}`);
+}
 
 function currentPhase(): Phase {
   return PHASES[getPhaseIndex(state.progress)];
@@ -31,6 +41,10 @@ function setKeyBlock(blockId: string): BlockPlacementResult {
     const dimension = world.getDimension(DIMENSION_ID);
     const block = dimension.getBlock(POSITIONS.KEY_BLOCK);
     if (!block) return false;
+
+    logger.info(
+      `[OneBlock] Current block at ${formatPos(POSITIONS.KEY_BLOCK)} is ${block.typeId}; expected ${blockId}.`
+    );
 
     // Reuse an existing block instead of resetting its state. This is
     // especially important for chests, whose inventory is saved by the world.
@@ -76,15 +90,18 @@ function scheduleKeyBlockPlacement(blockId: string, phase: Phase, player?: Playe
   system.runTimeout(place, 1);
 }
 
-// Data mistakes that only the game can detect (unknown block or item ids).
-// Reported once at startup so a typo in phases.json is easy to find.
+// Block and item ids can only be checked by the game itself. An unknown id
+// would make placement or chest generation fail in the middle of play, so every
+// problem is collected and reported at once, and the system does not start.
 function validateGameIds(): void {
+  const problems: string[] = [];
+
   for (const phase of PHASES) {
     for (const id of phase.pool.ids) {
       try {
         BlockPermutation.resolve(id);
       } catch {
-        console.warn(`[OneBlocks] phases.json: unknown block "${id}" in phase "${phase.id}".`);
+        problems.push(`unknown block "${id}" in phase "${phase.id}"`);
       }
     }
 
@@ -92,18 +109,57 @@ function validateGameIds(): void {
       try {
         new ItemStack(entry.item, 1);
       } catch {
-        console.warn(`[OneBlocks] phases.json: unknown item "${entry.item}" in phase "${phase.id}".`);
+        problems.push(`unknown item "${entry.item}" in phase "${phase.id}"`);
       }
     }
+  }
+
+  if (problems.length > 0) {
+    throw new Error(`phases.json has invalid ids:\n  - ${problems.join("\n  - ")}`);
   }
 }
 
 function initializeState(): void {
+  // Check the data before touching the saved state, so a bad phases.json can
+  // never lead to a write.
+  try {
+    validateGameIds();
+  } catch (error) {
+    disable(error instanceof Error ? error.message : String(error));
+    return;
+  }
+
   // Do not access the target block during script initialization.
   // Its chunk may not be loaded yet; the saved ID (or a new phase block)
   // is enough to restore it later through the retry scheduler.
-  const saved = loadState();
-  state = saved ?? state;
+  const loaded = loadState();
+
+  switch (loaded.kind) {
+    case "blocked":
+      // Saved by a newer pack: leave it untouched.
+      disable(loaded.reason);
+      return;
+
+    case "loaded":
+      state = loaded.state;
+      if (loaded.source === "legacy") {
+        console.warn("[OneBlocks] Migrated progress from the legacy save format.");
+      }
+      break;
+
+    case "recovered":
+      // The saved state was unreadable. It was copied to "oneblock:state_backup".
+      console.error(
+        `[OneBlocks] Saved state was unreadable (${loaded.reason}). ` +
+        `A copy was kept in "oneblock:state_backup".` +
+        (loaded.state ? " Progress was restored from the legacy save." : " Starting from the beginning.")
+      );
+      state = loaded.state ?? state;
+      break;
+
+    case "fresh":
+      break;
+  }
 
   const phase = currentPhase();
   if (state.currentBlock.length === 0) {
@@ -111,7 +167,7 @@ function initializeState(): void {
   }
 
   saveState(state);
-  validateGameIds();
+  status = "ready";
   logger.info(`[OneBlock] State initialized: progress=${state.progress}, phase=${phase.id}, block=${state.currentBlock}`);
 
   scheduleKeyBlockPlacement(state.currentBlock, phase);
@@ -156,6 +212,12 @@ export function initializeOneBlockSystem(): void {
   // Only advance progression when the OneBlock key position is broken.
   world.afterEvents.playerBreakBlock.subscribe((event) => {
     if (!isSamePos(event.block.location, POSITIONS.KEY_BLOCK)) return;
+
+    if (status === "disabled") {
+      event.player.sendMessage("§c[OneBlocks] 設定または保存データの問題により、OneBlock は無効化されています。管理者に連絡してください。");
+      return;
+    }
+    if (status !== "ready") return;
 
     logger.info("[OneBlock] Key block break detected.");
     handleKeyBlockBreak(event.player);

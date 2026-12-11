@@ -6,7 +6,9 @@ import rawData from "./phases.json";
 import { compilePool, type Pool } from "../core/pool.js";
 import { phaseIndexAt } from "../core/phase.js";
 
-export const RARITIES = ["common", "uncommon", "rare", "epic"] as const;
+export const SUPPORTED_VERSION = 1;
+
+export const RARITIES =["common", "uncommon", "rare", "epic"] as const;
 export type Rarity = (typeof RARITIES)[number];
 
 export type ChestLootEntry = {
@@ -64,6 +66,14 @@ function asNumber(value: unknown, path: string, min = 0): number {
   return value as number;
 }
 
+/** Whole numbers only: a fractional count is a mistake, not something to round. */
+function asInteger(value: unknown, path: string, min = 0): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min) {
+    fail(path, `expected an integer >= ${min}.`);
+  }
+  return value as number;
+}
+
 function asRarity(value: unknown, path: string): Rarity {
   if (!RARITIES.includes(value as Rarity)) {
     fail(path, `expected one of ${RARITIES.join(", ")}.`);
@@ -78,8 +88,8 @@ function parseChestLoot(value: unknown, path: string): ChestLootEntry[] {
     const count = asArray(obj.count, `${entryPath}.count`);
     if (count.length !== 2) fail(`${entryPath}.count`, "expected [min, max].");
 
-    const min = Math.floor(asNumber(count[0], `${entryPath}.count[0]`, 1));
-    const max = Math.floor(asNumber(count[1], `${entryPath}.count[1]`, 1));
+    const min = asInteger(count[0], `${entryPath}.count[0]`, 1);
+    const max = asInteger(count[1], `${entryPath}.count[1]`, 1);
     if (min > max) fail(`${entryPath}.count`, "min must be <= max.");
 
     return {
@@ -101,7 +111,7 @@ function parsePhase(value: unknown, index: number, isLast: boolean): Phase {
       fail(`${path}.blocksRequired`, "must be omitted on the final phase.");
     }
   } else {
-    blocksRequired = Math.floor(asNumber(obj.blocksRequired, `${path}.blocksRequired`, 1));
+    blocksRequired = asInteger(obj.blocksRequired, `${path}.blocksRequired`, 1);
   }
 
   const groups = asArray(obj.blockGroups, `${path}.blockGroups`).map((group, groupIndex) => {
@@ -129,7 +139,10 @@ function parsePhase(value: unknown, index: number, isLast: boolean): Phase {
 
 export function parsePhaseData(raw: unknown): PhaseData {
   const root = asObject(raw, "$");
-  const version = asNumber(root.version, "version", 1);
+  const version = asInteger(root.version, "version", 1);
+  if (version !== SUPPORTED_VERSION) {
+    fail("version", `unsupported version ${version}; this build supports version ${SUPPORTED_VERSION}.`);
+  }
 
   const phaseList = asArray(root.phases, "phases");
   if (phaseList.length === 0) fail("phases", "at least one phase is required.");
@@ -154,6 +167,18 @@ export function parsePhaseData(raw: unknown): PhaseData {
   const guaranteed = root.chestGuaranteedRarity === undefined
     ? undefined
     : asRarity(root.chestGuaranteedRarity, "chestGuaranteedRarity");
+
+  // A guaranteed rarity that a phase cannot supply would silently do nothing.
+  if (guaranteed) {
+    for (const phase of phases) {
+      if (phase.chestLoot.length > 0 && !phase.chestLoot.some((entry) => entry.rarity === guaranteed)) {
+        fail(
+          `phases.${phase.id}.chestLoot`,
+          `chestGuaranteedRarity is "${guaranteed}" but this phase has no "${guaranteed}" entry.`
+        );
+      }
+    }
+  }
 
   return { version, phases, chestRarityChance, chestGuaranteedRarity: guaranteed };
 }

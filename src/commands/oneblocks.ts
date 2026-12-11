@@ -5,15 +5,10 @@ import {
   system
 } from "@minecraft/server";
 import { ModalFormData } from "@minecraft/server-ui";
-import { getConfig, setConfig } from "../utils/config.js";
+import { getConfig } from "../utils/config.js";
 import { setLoggingEnabled } from "../utils/logger.js";
 
 console.warn("[OneBlocks][command] Module loaded.");
-
-function applyLoggingConfig(value: boolean): void {
-  setConfig("enableLogging", value);
-  setLoggingEnabled(value);
-}
 
 async function showSettingsUI(player: Player): Promise<void> {
   const form = new ModalFormData().title("OneBlocks 設定");
@@ -30,7 +25,8 @@ async function showSettingsUI(player: Player): Promise<void> {
       throw new Error("Invalid settings form values.");
     }
 
-    applyLoggingConfig(enableLogging);
+    // setLoggingEnabled also persists the setting.
+    setLoggingEnabled(enableLogging);
     player.sendMessage("§a[OneBlocks] 設定を保存しました");
   } catch (error) {
     console.error("[OneBlocks] Settings form failed:", error);
