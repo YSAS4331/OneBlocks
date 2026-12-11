@@ -8,6 +8,7 @@ import {
 } from "@minecraft/server";
 import { POSITIONS } from "../config/positions.js";
 import { logger } from "../utils/logger.js";
+import { isSamePos } from "../utils/position.js";
 
 const STARTED_TAG = "oneblock:started";
 const TELEPORT_TICK = 10;
@@ -165,11 +166,7 @@ export function initializeStartSystem(): void {
       sourceId: source?.id ?? null
     }));
 
-    if (block.location.x !== POSITIONS.START_BUTTON.x
-      || block.location.y !== POSITIONS.START_BUTTON.y
-      || block.location.z !== POSITIONS.START_BUTTON.z) {
-      return;
-    }
+    if (!isSamePos(block.location, POSITIONS.START_BUTTON)) return;
 
     // Avoid instanceof checks on Script API entity wrappers. Resolve the
     // player from the current world session using the source entity ID.
