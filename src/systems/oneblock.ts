@@ -175,6 +175,10 @@ function setKeyBlock(blockId: string): BlockPlacementResult {
     const block = dimension.getBlock(POSITIONS.KEY_BLOCK);
     if (!block) return false;
 
+    logger.info(
+      `[OneBlock] Current block at ${POSITIONS.KEY_BLOCK.x}, ${POSITIONS.KEY_BLOCK.y}, ${POSITIONS.KEY_BLOCK.z} is ${block.typeId}; expected ${blockId}.`
+    );
+
     // Reuse an existing block instead of resetting its state. This is
     // especially important for chests, whose inventory is saved by the world.
     if (block.typeId === blockId) return "existing";
