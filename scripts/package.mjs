@@ -7,7 +7,7 @@ const inputPath = resolve(
   process.env.ONEBLOCK_TEMPLATE ?? "template/oneblock-amulet-test.mctemplate"
 );
 const outputPath = resolve("dist/packages/OneBlock.mctemplate");
-const behaviorPackPath = "behavior_packs/OneBlock_BP/";
+const behaviorPackPath = "behavior_packs/OneBlock/";
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 async function walk(directory) {
@@ -40,6 +40,14 @@ worldManifest.header.base_game_version = [1, 26, 70];
 files["manifest.json"] = strToU8(JSON.stringify(worldManifest, null, 2) + "\n");
 
 const packManifest = JSON.parse(await readFile("manifest.json", "utf8"));
+
+// Remove the previous overlong pack directory from the template before writing the new one.
+for (const name of Object.keys(files)) {
+  if (name.startsWith("behavior_packs/OneBlock_BP/")) delete files[name];
+}
+if ("OneBlock".length > 10) {
+  throw new Error("Behavior pack folder name must be 10 characters or shorter.");
+}
 
 for (const sourcePath of await walk("behavior_pack")) {
   const relativePath = relative("behavior_pack", sourcePath).split("\\\\").join("/");
@@ -84,6 +92,14 @@ for (const [name, expectedHash] of dbHashes) {
 
 const verifiedWorldManifest = JSON.parse(strFromU8(verifiedFiles["manifest.json"]));
 const verifiedPackManifest = JSON.parse(strFromU8(verifiedFiles[behaviorPackPath + "manifest.json"]));
+if (!verifiedFiles[behaviorPackPath + "scripts/main.js"]) {
+  throw new Error("Behavior pack script is missing from the packaged template.");
+}
+const verifiedWorldPacks = JSON.parse(strFromU8(verifiedFiles[worldPacksPath]));
+const matchingReferences = verifiedWorldPacks.filter((item) => item.pack_id === verifiedPackManifest.header.uuid && JSON.stringify(item.version) === JSON.stringify(verifiedPackManifest.header.version));
+if (matchingReferences.length !== 1) {
+  throw new Error("Packaged world_behavior_packs.json must contain exactly one matching behavior pack reference.");
+}
 if (JSON.stringify(verifiedWorldManifest.header.base_game_version) !== JSON.stringify([1, 26, 70])) {
   throw new Error("World template base_game_version verification failed.");
 }
